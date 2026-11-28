@@ -7,6 +7,7 @@
  *   academy, apparel   -> "FitU Apex Cohort Signups"      / Academy & Apparel
  *   elite-application  -> "FitU VIP Training Applications" / Applications
  *   elite-interest     -> "FitU VIP Training Applications" / Interested
+ *   coach-application  -> "FitU VIP Training Applications" / Coach Applications
  *
  * Setup (once):
  * 1. Go to https://script.google.com, click New project, name it "FitU signups".
@@ -16,6 +17,9 @@
  * 4. Deploy > New deployment > type "Web app".
  *    Execute as: Me.  Who has access: Anyone.  Approve the permissions.
  * 5. Copy the Web app URL into GOOGLE_SHEET_WEBHOOK_URL in Vercel, then redeploy.
+ *
+ * Updating later: paste the new code, Save, then Deploy > Manage deployments >
+ * pencil icon > Version: New version > Deploy. The Web app URL stays the same.
  */
 
 var SECRET = ""; // optional; must match GOOGLE_SHEET_SECRET
@@ -32,6 +36,7 @@ var ROUTES = {
   "apparel": { id: APEX_SHEET_ID, tab: "Academy & Apparel", emailCol: 2, fields: ["timestamp", "email", "name", "list", "placement", "page"] },
   "elite-application": { id: VIP_SHEET_ID, tab: "Applications", emailCol: 3, fields: ["timestamp", "name", "email", "phone", "goals", "placement", "status"] },
   "elite-interest": { id: VIP_SHEET_ID, tab: "Interested", emailCol: 3, fields: ["timestamp", "name", "email", "placement"] },
+  "coach-application": { id: VIP_SHEET_ID, tab: "Coach Applications", emailCol: 4, fields: ["timestamp", "name", "lastName", "email", "phone", "city", "state", "instagram", "facebook", "otherSocial", "roles", "specialties", "certifications", "education", "experience", "hours", "commitment", "format", "integrate", "business", "philosophy", "comments", "status"] },
 };
 var DEFAULT_ROUTE = "apex-cohort";
 
