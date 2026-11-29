@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cohortQuestions, US_STATES } from "@/lib/questionnaire";
+import { coachMulti, coachSingle } from "@/lib/coach";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clip = (v: unknown, n = 500) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -40,6 +41,39 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please fill in your name, city and state." }, { status: 400 });
     }
     for (const q of cohortQuestions) {
+      const answer = clip(body[q.key], 200);
+      if (!q.options.includes(answer)) {
+        return NextResponse.json({ error: `Please answer: ${q.label}` }, { status: 400 });
+      }
+      row[q.key] = answer;
+    }
+  }
+
+  if (row.list === "coach-application") {
+    row.lastName = clip(body.lastName, 100);
+    row.city = clip(body.city, 100);
+    row.state = clip(body.state, 50);
+    row.instagram = clip(body.instagram, 200);
+    row.facebook = clip(body.facebook, 200);
+    row.otherSocial = clip(body.otherSocial, 300);
+    row.specialties = clip(body.specialties, 500);
+    row.certifications = clip(body.certifications, 1000);
+    row.education = clip(body.education, 1000);
+    row.business = clip(body.business, 1500);
+    row.philosophy = clip(body.philosophy, 2500);
+    row.comments = clip(body.comments, 1500);
+    if (!row.name || !row.lastName || !row.phone || !row.city || !US_STATES.includes(row.state)) {
+      return NextResponse.json({ error: "Please fill in your name, phone, city and state." }, { status: 400 });
+    }
+    if (!row.specialties || !row.certifications || !row.business || !row.philosophy) {
+      return NextResponse.json({ error: "Please fill in every required question." }, { status: 400 });
+    }
+    for (const q of coachMulti) {
+      const picked = clip(body[q.key], 1000).split("; ").filter((o) => q.options.includes(o));
+      if (picked.length === 0) return NextResponse.json({ error: `Please answer: ${q.label}` }, { status: 400 });
+      row[q.key] = picked.join(", ");
+    }
+    for (const q of coachSingle) {
       const answer = clip(body[q.key], 200);
       if (!q.options.includes(answer)) {
         return NextResponse.json({ error: `Please answer: ${q.label}` }, { status: 400 });

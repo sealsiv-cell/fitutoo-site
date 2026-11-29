@@ -40,6 +40,7 @@ export function Footer() {
           ))}
         </div>
         <div className="footer-links">
+          <Link href="/coach">Coach with FitU</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/privacy">Privacy</Link>
           <a href={`mailto:${site.contactEmail}`}>Contact</a>
