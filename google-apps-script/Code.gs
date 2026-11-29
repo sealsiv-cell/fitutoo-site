@@ -20,9 +20,23 @@
  *
  * Updating later: paste the new code, Save, then Deploy > Manage deployments >
  * pencil icon > Version: New version > Deploy. The Web app URL stays the same.
+ * If Google asks for permission to "Send email as you", approve it (needed for NOTIFY).
  */
 
 var SECRET = ""; // optional; must match GOOGLE_SHEET_SECRET
+
+// Each new submission on these lists is also emailed here, with every answer.
+var NOTIFY = {
+  "coach-application": "rreviews4u@gmail.com",
+};
+
+var LABELS = {
+  name: "First name", lastName: "Last name", email: "Email", phone: "Phone", city: "City", state: "State",
+  instagram: "Instagram", facebook: "Facebook", otherSocial: "Other links", roles: "Roles", specialties: "Specialties",
+  certifications: "Certifications", education: "Education", experience: "Experience", hours: "Hours per week",
+  commitment: "Part or full time", format: "In person / virtual", integrate: "Own business fit",
+  business: "Current business & clients", philosophy: "Why they coach", comments: "Anything else",
+};
 
 var APEX_SHEET_ID = "1M24fxrAHRL6iMwNUAwxNREtW80FcwcZK09b192Ih8sk";
 var VIP_SHEET_ID = "1O1eQmiWcHcVvBSlVgF9BXE2YjP0hupBVtx2hgSHHWnQ";
@@ -61,6 +75,7 @@ function doPost(e) {
       return /^[=+\-@]/.test(v) ? "'" + v : v;
     });
     sheet.getRange(row, 1, 1, values.length).setValues([values]);
+    if (NOTIFY[data.list]) notify_(NOTIFY[data.list], route, data);
     return json_({ ok: true });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
@@ -78,6 +93,25 @@ function nextEmptyRow_(sheet, emailCol) {
     if (String(col[i][0]).trim() !== "") return i + 2;
   }
   return 2;
+}
+
+// Email the submission. A mail failure is logged but never loses the saved row.
+function notify_(to, route, data) {
+  try {
+    var who = [data.name, data.lastName].join(" ").trim() || data.email;
+    var lines = route.fields
+      .filter(function (f) { return f !== "timestamp" && f !== "status" && String(data[f] || "").trim() !== ""; })
+      .map(function (f) { return (LABELS[f] || f) + ": " + data[f]; });
+    var sheetUrl = "https://docs.google.com/spreadsheets/d/" + route.id + "/edit";
+    MailApp.sendEmail({
+      to: to,
+      replyTo: data.email,
+      subject: "New FitU coach application: " + who,
+      body: lines.join("\n\n") + "\n\nAll applications: " + sheetUrl + " (" + route.tab + " tab)",
+    });
+  } catch (err) {
+    console.error("Notification email failed: " + err);
+  }
 }
 
 function json_(obj) {
