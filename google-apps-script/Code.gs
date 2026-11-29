@@ -8,6 +8,7 @@
  *   elite-application  -> "FitU VIP Training Applications" / Applications
  *   elite-interest     -> "FitU VIP Training Applications" / Interested
  *   coach-application  -> "FitU VIP Training Applications" / Coach Applications
+ *                         (+ a row in "Coach Tracker" for decisions, + an email)
  *
  * Setup (once):
  * 1. Go to https://script.google.com, click New project, name it "FitU signups".
@@ -30,6 +31,12 @@ var NOTIFY = {
   "coach-application": "rreviews4u@gmail.com",
 };
 
+// Each new submission on these lists also adds a short row to a decision tracker
+// (same spreadsheet). The owner fills in Decision, Decided on and Notes by hand.
+var TRACKERS = {
+  "coach-application": { tab: "Coach Tracker", emailCol: 3, fields: ["timestamp", "fullName", "email", "phone", "roles", "status"] },
+};
+
 var LABELS = {
   name: "First name", lastName: "Last name", email: "Email", phone: "Phone", city: "City", state: "State",
   instagram: "Instagram", facebook: "Facebook", otherSocial: "Other links", roles: "Roles", specialties: "Specialties",
@@ -50,7 +57,7 @@ var ROUTES = {
   "apparel": { id: APEX_SHEET_ID, tab: "Academy & Apparel", emailCol: 2, fields: ["timestamp", "email", "name", "list", "placement", "page"] },
   "elite-application": { id: VIP_SHEET_ID, tab: "Applications", emailCol: 3, fields: ["timestamp", "name", "email", "phone", "goals", "placement", "status"] },
   "elite-interest": { id: VIP_SHEET_ID, tab: "Interested", emailCol: 3, fields: ["timestamp", "name", "email", "placement"] },
-  "coach-application": { id: VIP_SHEET_ID, tab: "Coach Applications", emailCol: 4, fields: ["timestamp", "name", "lastName", "email", "phone", "city", "state", "instagram", "facebook", "otherSocial", "roles", "specialties", "certifications", "education", "experience", "hours", "commitment", "format", "integrate", "business", "philosophy", "comments", "status"] },
+  "coach-application": { id: VIP_SHEET_ID, tab: "Coach Applications", emailCol: 4, fields: ["timestamp", "name", "lastName", "email", "phone", "city", "state", "instagram", "facebook", "otherSocial", "roles", "specialties", "certifications", "education", "experience", "hours", "commitment", "format", "integrate", "business", "philosophy", "comments"] },
 };
 var DEFAULT_ROUTE = "apex-cohort";
 
@@ -67,14 +74,15 @@ function doPost(e) {
 
     var sheet = SpreadsheetApp.openById(route.id).getSheetByName(route.tab);
     var row = nextEmptyRow_(sheet, route.emailCol);
-    var values = route.fields.map(function (f) {
-      var v = data[f];
-      if (v instanceof Date) return v;
-      v = v == null ? "" : String(v);
-      // Stop spreadsheet formula injection.
-      return /^[=+\-@]/.test(v) ? "'" + v : v;
-    });
+    var values = route.fields.map(function (f) { return cell_(data[f]); });
     sheet.getRange(row, 1, 1, values.length).setValues([values]);
+    var tracker = TRACKERS[data.list];
+    if (tracker) {
+      data.fullName = [data.name, data.lastName].join(" ").trim();
+      var tsheet = SpreadsheetApp.openById(route.id).getSheetByName(tracker.tab);
+      var trow = tracker.fields.map(function (f) { return cell_(data[f]); });
+      tsheet.getRange(nextEmptyRow_(tsheet, tracker.emailCol), 1, 1, trow.length).setValues([trow]);
+    }
     if (NOTIFY[data.list]) notify_(NOTIFY[data.list], route, data);
     return json_({ ok: true });
   } catch (err) {
@@ -82,6 +90,13 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function cell_(v) {
+  if (v instanceof Date) return v;
+  v = v == null ? "" : String(v);
+  // Stop spreadsheet formula injection.
+  return /^[=+\-@]/.test(v) ? "'" + v : v;
 }
 
 // The tabs have checkbox columns filled down, so appendRow would skip to the
@@ -107,7 +122,7 @@ function notify_(to, route, data) {
       to: to,
       replyTo: data.email,
       subject: "New FitU coach application: " + who,
-      body: lines.join("\n\n") + "\n\nAll applications: " + sheetUrl + " (" + route.tab + " tab)",
+      body: lines.join("\n\n") + "\n\nAll applications: " + sheetUrl + " (" + route.tab + " tab; mark your decision in the Coach Tracker tab)",
     });
   } catch (err) {
     console.error("Notification email failed: " + err);
